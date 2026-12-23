@@ -1,0 +1,70 @@
+# MimicNow: one policy for all 129,514 BONES-SEED clips in 15 minutes on one GPU, trained and scored with the robot's
+# self-collisions simulated. The budget is a command-line argument (scripts/train.py --max-wall-seconds, default 900 s,
+# from process start to the hand-in checkpoint). Every value below is also the default in mimicnow/config.py.
+
+# Feasible start states (P_init); the robot's self-collisions are always simulated
+start_gap: 0.01          # feasible start states: legs closer than 1 cm at a clip's first frame are moved apart
+
+# Environments, collection, replay
+num_envs: 4320           # 4064 training environments + 256 held-out ones for the paired local search (32 x 8)
+validation_envs: 256
+max_episode_steps: 1000
+utd: 0.4                 # updates per vectorized simulator step
+action_noise: 0.1        # Gaussian action noise on half of the environments; the other half acts as the evaluator does
+action_noise_share: 0.5
+buffer_steps: 1000       # replay: the last 1000 vector steps ...
+replay_archive_levels: 6 # ... plus an archive of older 16-step chunks (6 levels x 4 chunks), 15% of the draws
+replay_archive_chunks: 4
+replay_archive_chunk_steps: 16
+replay_archive_mix: 0.15
+
+# World model
+wm_hidden: [2048, 2048, 2048]
+wm_window: 8             # multi-step training windows
+wm_batch: 2048
+wm_batches: 10           # batches per iteration (4 after iteration 1500)
+wm_batches_after_warmup: 4
+wm_batch_switch_iter: 1500
+wm_only_iters: 250       # world model alone for the first 250 iterations
+wm_semi_implicit: 0.625  # positions follow the predicted velocities
+wm_body_loss: 1.0        # window loss adds the tracked bodies' position error
+
+# Actor and critic
+policy_hidden: [2048, 1024, 512, 256]
+horizon: 32              # imagined steps per actor rollout
+gamma: 0.99
+lam: 0.95
+pi_batch: 1024           # imagined starts per actor update (the symmetric policy also runs their mirror images)
+critic_smoothness: 1.0e-3
+adjoint_clip: 3
+
+# Learning rates; schedule in units of t1 (the number of failing clips falls to 82% of its peak)
+lr: 2.0e-4               # world model (critic: x3)
+policy_lr: 6.0e-4
+critic_lr_multiplier: 3
+lr_boost: 3.0            # x3 until t1, back to 1x by 1.2 t1, then 1/t decay
+state_half: 0.82
+state_boost_end: 1.2
+
+# Self-clearance costs in the actor's imagined objective
+leg_clearance: 1.0       # left-leg / right-leg pairs: 5 cm margin
+leg_clearance_margin: 0.05
+admissible_cost: 0.1     # every other colliding body pair: 1 cm, a tenth of the leg weight
+admissible_margin: 0.01
+admissible_floor: 0.01
+
+# World-model exams: every 60 s from t1, every clip from its first frame in the world model
+certify_at_t1: 1.0
+screen_evidence_every_s: 60
+screen_evidence_half: 0.95  # before t1: world-model screens once the failing clips fall to 95% of their peak
+certify_wm_exam: 0.6     # a clip fails above this risk; its segment at the peak becomes a review candidate
+
+# Resets: review 0.6, reverse bisection 0.2, base curriculum the rest. A reset inside a clip resumes from the simulator
+# state the policy itself reached there (carried from the clip's first frame), when one is stored.
+failure_review_share: 0.6
+failure_review_levels: 2
+review_recent: 3         # candidates: segments flagged in any of the last 3 exams
+
+# Hand-in
+handin_ema_halflife: 150 # final.pt = EMA of the policy weights, half-life 150 actor updates; final_live.pt = live policy
+handin_ema_start_s: 300

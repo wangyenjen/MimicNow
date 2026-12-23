@@ -1,0 +1,10 @@
+__pycache__/
+.venv
+.toolchain
+IsaacLab/
+runs/
+data/bones_seed/
+*.pt
+!data/g1_description/*.pt
+!checkpoints/*.pt
+configs/curricula/*.json

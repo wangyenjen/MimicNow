@@ -1,0 +1,73 @@
+# MimicNow: Full-Coverage, Large-Scale Motion Tracking in Minutes via World-Model Curricula
+
+[Project page](https://mimicnow.github.io) · [Paper](https://mimicnow.github.io/mimicnow-paper.pdf)
+
+One motion-tracking policy for all 129,514 BONES-SEED clips on a 29-DoF Unitree G1, trained in 15 minutes on one
+RTX 5090 (900 s from process start to the final checkpoint, compilation included), with self-collisions simulated in
+training and evaluation. The method is described in the paper.
+
+## Setup
+
+```bash
+tools/setup_env.sh        # Isaac Lab (Newton backend) + requirements.lock.txt in .venv
+```
+
+Requires Python 3.12 with its headers and a C compiler (kernels are compiled at start-up).
+
+Data: BONES-SEED is gated on Hugging Face; set `HF_TOKEN`.
+
+```bash
+.venv/bin/python tools/download_bones_seed.py
+.venv/bin/python tools/prepare_bones_seed.py --workers 8
+.venv/bin/python tools/prepare_curricula.py
+```
+
+This prepares all 142,220 BONES-SEED clips; `--clip-list FILE` prepares a subset. The paper uses a 129,514-clip
+subset (mirrors included), whose list is not distributed here. See `tools/README.md` for details.
+
+## Train
+
+```bash
+.venv/bin/python scripts/warm_cache.py --cache-dir runs/code_cache     # once per machine, about 8 minutes
+.venv/bin/python scripts/train.py --config configs/mimicnow.yaml --seed 0 --run-dir runs/seed0 \
+    --cache-dir runs/code_cache --evaluate
+```
+
+The 900 s budget (`--max-wall-seconds`) includes compilation, so warm the cache first; the reported runs did. The
+policy is written to `runs/seed0/final.pt`.
+
+## Evaluate
+
+```bash
+.venv/bin/python scripts/evaluate.py --checkpoint checkpoints/mimicnow_seed0.pt --output runs/eval_seed0.json
+```
+
+Every clip is played once from its first frame; a clip fails when the pelvis height error exceeds 0.25 m or the tilt
+error exceeds 0.8. About 5 minutes on an RTX 5090.
+
+## Results
+
+`checkpoints/mimicnow_seed0.pt` is seed 0 of the reported runs: 0 of 129,514 clips failed, normalized return 0.9546.
+Over 10 trainings the paper reports 0 failed clips in every run and a normalized return of 0.9535 ± 0.0009.
+
+**Reproducibility.** Due to GPU nondeterminism and wall-clock-based training schedules, results may vary slightly
+across runs.
+
+## Citation
+
+```bibtex
+@article{wang2026mimicnow,
+  title   = {MimicNow: Full-Coverage, Large-Scale Motion Tracking in Minutes via World-Model Curricula},
+  author  = {Wang, Yen-Jen and Deng, Shuying and Jiang, Haozhe and Sastry, S. Shankar and Qi, Haozhi and Abbeel, Pieter},
+  year    = {2026}
+}
+```
+
+## Acknowledgements and license
+
+Training data includes [Motion Data by Bones Studio](https://bones.studio/). BONES-SEED is not included; its use is
+subject to the BONES Motion Capture Dataset License Agreement.
+
+The code is released under the [Apache License 2.0](LICENSE). The Unitree G1 model in `data/g1_description/` and
+`data/g1_usd/` is Unitree Robotics' `g1_29dof_rev_1_0` from [unitree_ros](https://github.com/unitreerobotics/unitree_ros),
+under the BSD 3-Clause License ([data/g1_description/LICENSE](data/g1_description/LICENSE)).
