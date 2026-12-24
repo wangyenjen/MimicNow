@@ -25,7 +25,7 @@ python tools/prepare_curricula.py              # configs/curricula/*.json
    the store's clip order: rerun it after preparing a different store.
 
 The paper's results use a 129,514-clip subset of BONES-SEED (mirrored clips included):
-`configs/bones_seed_paper_129514_indices.txt`. The released checkpoint and the reported numbers are for a store
+`configs/bones_seed_paper_129514_indices.txt`. The released checkpoints and the reported numbers are for a store
 prepared with this file.
 
 ## Robot assets (committed under `data/`)

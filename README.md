@@ -48,8 +48,23 @@ error exceeds 0.8. About 5 minutes on an RTX 5090.
 
 ## Results
 
-`checkpoints/mimicnow_seed0.pt` is seed 0 of the reported runs: 0 of 129,514 clips failed, normalized return 0.9546.
-Over 10 trainings the paper reports 0 failed clips in every run and a normalized return of 0.9535 ± 0.0009.
+`checkpoints/mimicnow_seed{0..9}.pt` are the 10 reported training runs (one per seed, 15 minutes each, the EMA
+policy). Evaluated with `scripts/evaluate.py` on the 129,514-clip store prepared as above:
+
+| seed | failed / 129,514 | normalized return |
+|---|---|---|
+| 0 | 0 | 0.9546 |
+| 1 | 0 | 0.9540 |
+| 2 | 0 | 0.9522 |
+| 3 | 0 | 0.9544 |
+| 4 | 0 | 0.9525 |
+| 5 | 0 | 0.9532 |
+| 6 | 0 | 0.9524 |
+| 7 | 0 | 0.9542 |
+| 8 | 0 | 0.9538 |
+| 9 | 0 | 0.9535 |
+
+0 failed clips in every run; normalized return 0.9535 ± 0.0009 (mean ± sample SD over the 10 seeds).
 
 **Reproducibility.** Due to GPU nondeterminism and wall-clock-based training schedules, results may vary slightly
 across runs.
