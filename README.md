@@ -84,6 +84,9 @@ across runs.
 Training data includes [Motion Data by Bones Studio](https://bones.studio/). BONES-SEED is not included; its use is
 subject to the BONES Motion Capture Dataset License Agreement.
 
+We thank Qiayuan Liao for providing the 129,514-clip BONES-SEED subset used in SuperMimic, which we release as clip
+numbers in `configs/bones_seed_paper_129514_indices.txt`.
+
 The code is released under the [Apache License 2.0](LICENSE). The Unitree G1 model in `data/g1_description/` and
 `data/g1_usd/` is Unitree Robotics' `g1_29dof_rev_1_0` from [unitree_ros](https://github.com/unitreerobotics/unitree_ros),
 under the BSD 3-Clause License ([data/g1_description/LICENSE](data/g1_description/LICENSE)).
