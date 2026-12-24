@@ -18,12 +18,13 @@ Data: BONES-SEED is gated on Hugging Face; set `HF_TOKEN`.
 
 ```bash
 .venv/bin/python tools/download_bones_seed.py
-.venv/bin/python tools/prepare_bones_seed.py --workers 8
+.venv/bin/python tools/prepare_bones_seed.py --workers 8 --clip-indices configs/bones_seed_paper_129514_indices.txt
 .venv/bin/python tools/prepare_curricula.py
 ```
 
-This prepares all 142,220 BONES-SEED clips; `--clip-list FILE` prepares a subset. The paper uses a 129,514-clip
-subset (mirrors included), whose list is not distributed here. See `tools/README.md` for details.
+This prepares the 129,514-clip subset of BONES-SEED (mirrors included) that the paper uses, given by clip numbers in
+`configs/bones_seed_paper_129514_indices.txt`. Without `--clip-indices`, all 142,220 clips are prepared. See
+`tools/README.md` for details.
 
 ## Train
 

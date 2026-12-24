@@ -6,22 +6,27 @@ Everything the method reads besides the code: the BONES-SEED motion store, the c
 
 ```bash
 python tools/download_bones_seed.py            # data/bones_seed/{g1.tar.gz, metadata/seed_metadata_v004.parquet}
-python tools/prepare_bones_seed.py --workers 8 # data/bones_seed/g1_50hz/{states.npy, library.json}
+python tools/prepare_bones_seed.py --workers 8 --clip-indices configs/bones_seed_paper_129514_indices.txt
+                                               # data/bones_seed/g1_50hz/{states.npy, library.json}
 python tools/prepare_curricula.py              # configs/curricula/*.json
 ```
 
 1. `download_bones_seed.py` fetches the G1 archive (23.5 GB) and the author metadata of
    [bones-studio/seed](https://huggingface.co/datasets/bones-studio/seed) at a pinned revision. The dataset is gated:
    request access, then set `HF_TOKEN` (or `huggingface-cli login`).
-2. `prepare_bones_seed.py` converts every BONES-SEED G1 clip (142,220, mirrored clips included) to 50 Hz states
-   (76 float32 per frame), in the order of their archive paths. `--clip-list FILE` converts only the listed clips.
-   See the script's docstring for the conversion.
+2. `prepare_bones_seed.py` converts BONES-SEED G1 clips to 50 Hz states (76 float32 per frame), in the order of
+   their archive paths. By default it converts every clip (142,220, mirrored clips included). `--clip-indices FILE`
+   converts only the clips whose numbers the file lists, one per line, where the clips sorted by archive path
+   (`move_g1_path` in the metadata) are numbered 0..142219. The file's `# catalog-sha256` line must match the
+   SHA-256 of that sorted path list, so numbers made for another metadata version are refused. `--clip-list FILE`
+   selects clips by name instead. See the script's docstring for the conversion.
 3. `prepare_curricula.py` writes `configs/curricula/bones_seed_categories.json` (author package/category groups
    and content-name families per clip, from the metadata), the taxonomy of the adaptive actor replay. It is tied to
    the store's clip order: rerun it after preparing a different store.
 
-The paper's results use a 129,514-clip subset of BONES-SEED (mirrored clips included); that clip list is not
-distributed with this repository.
+The paper's results use a 129,514-clip subset of BONES-SEED (mirrored clips included):
+`configs/bones_seed_paper_129514_indices.txt`. The released checkpoint and the reported numbers are for a store
+prepared with this file.
 
 ## Robot assets (committed under `data/`)
 

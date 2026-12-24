@@ -2,11 +2,15 @@
 """Convert BONES-SEED G1 clips into the motion store the method reads.
 
     python tools/prepare_bones_seed.py [--data-dir data/bones_seed] [--output-dir data/bones_seed/g1_50hz]
-                                       [--clip-list FILE]
+                                       [--clip-list FILE | --clip-indices FILE]
 
 Input: g1.tar.gz and metadata/seed_metadata_v004.parquet from tools/download_bones_seed.py. Without --clip-list every
 clip of the metadata is converted (142,220, mirrors included); with it, only the clips the file lists, one per line,
-either as an archive path (g1/csv/<date>/<name>.csv) or as seed_<date>__<name>. Output:
+either as an archive path (g1/csv/<date>/<name>.csv) or as seed_<date>__<name>. A selection can also be given
+without names, by clip number: the 142,220 metadata clips sorted by archive path are numbered 0..142219.
+--clip-indices takes one number per line. Lines starting with # are comments; a line "# catalog-sha256 <hex>" is
+checked against the SHA-256 of the sorted path list (one per line, newline-terminated), so a selection made on
+another metadata version is refused. Output:
   states.npy    float32 (frames, 76): pelvis position 3, rotation matrix 9 (row-major), world linear and angular
                 velocity 3 + 3, joint positions 29, joint velocities 29, every clip at 50 Hz, clips back to back
   library.json  the clips in store order (name, archive path, source and 50 Hz frame counts, first and last row,
@@ -40,6 +44,29 @@ def sha256(path):
         for block in iter(lambda: f.read(16 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def catalog_sha256(catalog):
+    return hashlib.sha256("".join(f"{x}\n" for x in catalog).encode()).hexdigest()
+
+
+def select_by_number(path, catalog):
+    """Clips chosen by number in the sorted catalog."""
+    body = []
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line.startswith("#"):
+            key = line[1:].split()
+            if len(key) == 2 and key[0] == "catalog-sha256" and key[1] != catalog_sha256(catalog):
+                raise ValueError(f"{path} was made for another metadata version (catalog-sha256 differs)")
+        elif line:
+            body.append(line)
+    index = [int(x) for x in body]
+    if len(set(index)) != len(index):
+        raise ValueError("Duplicate numbers in the clip indices")
+    if index and (min(index) < 0 or max(index) >= len(catalog)):
+        raise ValueError(f"Clip numbers must lie in 0..{len(catalog) - 1}")
+    return [catalog[i] for i in index]
 
 
 def decode_csv(payload, joint_names):
@@ -118,7 +145,9 @@ def convert(payload, clip, output):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data-dir", default=str(ROOT / "data/bones_seed"))
-    p.add_argument("--clip-list", help="Convert only the clips listed in this file (default: every clip)")
+    pick = p.add_mutually_exclusive_group()
+    pick.add_argument("--clip-list", help="Convert only the clips named in this file (default: every clip)")
+    pick.add_argument("--clip-indices", help="Convert only the clips numbered in this file (sorted-path numbering)")
     p.add_argument("--output-dir", default=str(ROOT / "data/bones_seed/g1_50hz"))
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--limit", type=int, help="Convert only the first N clips of the store (checks)")
@@ -132,7 +161,10 @@ def main():
     rows = pq.read_table(data / "metadata/seed_metadata_v004.parquet",
                          columns=["move_g1_path", "move_duration_frames"]).to_pylist()
     source_frames = {r["move_g1_path"]: int(r["move_duration_frames"]) for r in rows}
-    if args.clip_list is None:
+    catalog = sorted(source_frames)
+    if args.clip_indices:
+        paths = select_by_number(Path(args.clip_indices), catalog)
+    elif args.clip_list is None:
         paths = list(source_frames)
     else:
         listed = [n.strip() for n in Path(args.clip_list).read_text().splitlines() if n.strip()]
