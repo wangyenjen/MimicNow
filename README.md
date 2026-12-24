@@ -1,6 +1,6 @@
 # MimicNow: Full-Coverage, Large-Scale Motion Tracking in Minutes via World-Model Curricula
 
-[Project page](https://mimicnow.github.io) · [Paper](https://mimicnow.github.io/mimicnow-paper.pdf)
+[Project page](https://mimicnow.github.io) · [Paper](https://arxiv.org/abs/2612.39768)
 
 One motion-tracking policy for all 129,514 BONES-SEED clips on a 29-DoF Unitree G1, trained in 15 minutes on one
 RTX 5090 (900 s from process start to the final checkpoint, compilation included), with self-collisions simulated in
@@ -75,6 +75,7 @@ across runs.
 @article{wang2026mimicnow,
   title   = {MimicNow: Full-Coverage, Large-Scale Motion Tracking in Minutes via World-Model Curricula},
   author  = {Wang, Yen-Jen and Deng, Shuying and Jiang, Haozhe and Sastry, S. Shankar and Qi, Haozhi and Abbeel, Pieter},
+  journal = {arXiv preprint arXiv:2612.39768},
   year    = {2026}
 }
 ```
@@ -85,7 +86,8 @@ Training data includes [Motion Data by Bones Studio](https://bones.studio/). BON
 subject to the BONES Motion Capture Dataset License Agreement.
 
 We thank Qiayuan Liao for providing the 129,514-clip BONES-SEED subset used in SuperMimic, which we release as clip
-numbers in `configs/bones_seed_paper_129514_indices.txt`.
+numbers in `configs/bones_seed_paper_129514_indices.txt`. We thank Nico Bohlinger for suggesting how to release this
+subset.
 
 The code is released under the [Apache License 2.0](LICENSE). The Unitree G1 model in `data/g1_description/` and
 `data/g1_usd/` is Unitree Robotics' `g1_29dof_rev_1_0` from [unitree_ros](https://github.com/unitreerobotics/unitree_ros),
