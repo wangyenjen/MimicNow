@@ -72,11 +72,14 @@ across runs.
 ## Citation
 
 ```bibtex
-@article{wang2026mimicnow,
-  title   = {MimicNow: Full-Coverage, Large-Scale Motion Tracking in Minutes via World-Model Curricula},
-  author  = {Wang, Yen-Jen and Deng, Shuying and Jiang, Haozhe and Sastry, S. Shankar and Qi, Haozhi and Abbeel, Pieter},
-  journal = {arXiv preprint arXiv:2612.39768},
-  year    = {2026}
+@misc{wang2026mimicnow,
+  title={MimicNow: Full-Coverage, Large-Scale Motion Tracking in Minutes via World-Model Curricula},
+  author={Yen-Jen Wang and Shuying Deng and Haozhe Jiang and S. Shankar Sastry and Haozhi Qi and Pieter Abbeel},
+  year={2026},
+  eprint={2612.39768},
+  archivePrefix={arXiv},
+  primaryClass={cs.RO},
+  url={https://arxiv.org/abs/2612.39768},
 }
 ```
 
