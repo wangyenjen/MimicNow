@@ -16,6 +16,15 @@ the captured buffers in place.
 import torch
 
 
+def _rotate(x, state, inverse=False):
+    """Rotate only the sides with a basis. Skipped sides and vectors use the identity."""
+    if "QL" in state:
+        x = (state["QL"] if inverse else state["QL"].T) @ x
+    if "QR" in state:
+        x = x @ (state["QR"].T if inverse else state["QR"])
+    return x
+
+
 class SOAP(torch.optim.Optimizer):
     def __init__(self, params, lr=3e-4, betas=(.9, .95), eps=1e-8, shampoo_beta=None, precondition_every=50,
                  max_side=4096):
@@ -94,22 +103,16 @@ class SOAP(torch.optim.Optimizer):
                             state["QR"] = torch.eye(g.shape[1], device=p.device)
                 k = keep
                 state["t"].add_(k)
-                matrix = g.dim() == 2
-                if matrix:
-                    # Rotate with the current basis (the factors below include this gradient from next step on).
-                    rot = lambda x: (state["QL"].T @ x if "QL" in state else x) @ (state["QR"] if "QR" in state else 1.)
-                    unrot = lambda x: (state["QL"] @ x if "QL" in state else x) @ (state["QR"].T if "QR" in state else 1.)
-                else:
-                    rot = unrot = lambda x: x
                 state["m"].lerp_(g, (1 - b1) * k)
-                gr = rot(g)
+                # Rotate with the current basis (the factors below include this gradient from next step on).
+                gr = _rotate(g, state)
                 state["v"].lerp_(gr * gr, (1 - b2) * k)
                 t = state["t"].clamp_min(1.)
-                m_hat = rot(state["m"]) / (1 - b1 ** t)
+                m_hat = _rotate(state["m"], state) / (1 - b1 ** t)
                 v_hat = state["v"] / (1 - b2 ** t)
-                update = unrot(m_hat / (v_hat.sqrt() + eps))
+                update = _rotate(m_hat / (v_hat.sqrt() + eps), state, inverse=True)
                 p.add_((-lr * k * update).to(p.dtype))
-                if matrix:
+                if g.dim() == 2:
                     if "L" in state:
                         state["L"].lerp_(g @ g.T, (1 - bs) * k)
                     if "R" in state:
