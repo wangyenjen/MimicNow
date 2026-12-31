@@ -113,7 +113,7 @@ def main():
         active = torch.ones(W, device=dev, dtype=torch.bool)
         hist = None
         next_clip = W
-        completed = failed_so_far = 0
+        completed = 0
         while True:
             S = env.state()
             o = mdp.obs(S, env.a_prev, env.xi, env.f)
@@ -161,10 +161,9 @@ def main():
                     fresh[ids] = True
                     active[ids] = True
                 completed += len(finished)
-                failed_so_far += int(env.failed_eval[finished].sum())
                 if steps_run % 500 == 0:
                     print(json.dumps({'steps': steps_run, 'assigned': next_clip, 'active': int(active.sum()),
-                                      'completed': completed, 'failed_so_far': failed_so_far}), flush=True)
+                                      'completed': completed, 'failed_so_far': int(clip_failed.sum())}), flush=True)
             if not bool(active.any()):
                 break
         torch.cuda.synchronize()
