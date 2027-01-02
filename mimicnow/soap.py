@@ -81,6 +81,9 @@ class SOAP(torch.optim.Optimizer):
 
     def _step(self, keep, refresh):
         """One step gated by the device scalar ``keep`` (0 = skip); ``refresh``: renew the eigenbases."""
+        if refresh:
+            # Keep the old bases and their second moment together on a skipped update.
+            accept = keep.bool()
         for group in self.param_groups:
             lr = group["lr"]
             b1, b2 = group["betas"]
@@ -122,12 +125,12 @@ class SOAP(torch.optim.Optimizer):
                         # in place: a captured step reads these buffers
                         if "L" in state:
                             Q, v = self._refresh(state["L"], state["QL"], state["v"], 0, first)
-                            state["QL"].copy_(Q)
-                            state["v"].copy_(v)
+                            torch.where(accept, Q, state["QL"], out=state["QL"])
+                            torch.where(accept, v, state["v"], out=state["v"])
                         if "R" in state:
                             Q, v = self._refresh(state["R"], state["QR"], state["v"], 1, first)
-                            state["QR"].copy_(Q)
-                            state["v"].copy_(v)
+                            torch.where(accept, Q, state["QR"], out=state["QR"])
+                            torch.where(accept, v, state["v"], out=state["v"])
                         state["eig_done"] = True
         if refresh and self.steps == 1 and torch.cuda.is_available():
             torch.cuda.empty_cache()  # hand the one-off eigh workspace back (the simulator allocates outside torch)
