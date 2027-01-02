@@ -84,14 +84,34 @@ class ActorCriticLearner:
 
     # ---- starts --------------------------------------------------------------------
     def sample_starts(self, buffer):
-        """One 2B draw, the first B starts whose imagination fits inside the clip, in draw order."""
+        """Keep the first B eligible starts in draw order, cycling them if the draw falls short."""
         B, H, hist = self.args.pi_batch, self.args.imagination_steps, self.args.hist
         s, h = buffer.sample_starts(2 * B, hist)
         end = self.motion.clip_end[self.motion.clip_id[s["f"]]]
         # an imagination must fit inside the clip
         ok = s["f"] + H <= end
-        order = torch.argsort((~ok).to(torch.uint8), stable=True)[:B]
-        starts, history = {k: v[order] for k, v in s.items()}, {k: v[order] for k, v in h.items()}
+        order = torch.argsort((~ok).to(torch.uint8), stable=True)
+        count = ok.sum()
+        # Cache one real start and its history during the synchronized first actor update.
+        # Only a completely invalid first draw needs a one-time search of the live replay.
+        if self.start_memory.start is None:
+            if count:
+                self._fallback = tuple({k: v[order[:1]] for k, v in batch.items()} for batch in (s, h))
+            else:
+                frames = buffer.data["f"][:buffer.size]
+                valid = frames + H <= self.motion.clip_end[self.motion.clip_id[frames]]
+                if not valid.any():
+                    raise ValueError("No start in the initial draw or live replay fits the imagination horizon")
+                first = valid.flatten().to(torch.uint8).argmax().view(1)
+                age = (first // buffer.N - (buffer.ptr - buffer.size)) % buffer.T
+                self._fallback = buffer.sample_starts(1, hist, indices=(age, first % buffer.N))
+        # With no eligible draw the stable order starts at row zero. Substitute the cached pair there.
+        empty = count == 0
+        for batch, backup in zip((s, h), self._fallback):
+            for k, v in batch.items():
+                torch.where(empty, backup[k], v[:1], out=v[:1])
+        order = order[torch.arange(B, device=ok.device) % count.clamp_min(1)]
+        starts, history = ({k: v.index_select(0, order) for k, v in batch.items()} for batch in (s, h))
         self.start_memory.write(starts, history, ok[order])
         starts, history = self.start_memory.replace(starts, history)
         if self.adaptive_sampler is not None:

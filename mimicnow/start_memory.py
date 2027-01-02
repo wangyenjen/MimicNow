@@ -24,14 +24,19 @@ class StartMemory:
         self.start = {k: torch.zeros((rows,) + v.shape[1:], dtype=v.dtype, device=self.device) for k, v in start.items()}
         self.history = {k: torch.zeros((rows,) + v.shape[1:], dtype=v.dtype, device=self.device) for k, v in history.items()}
         self.filled = torch.zeros(rows, dtype=torch.bool, device=self.device)
+        self._winner = torch.empty(rows, dtype=torch.long, device=self.device)
 
     @torch.no_grad()
     def write(self, start, history, valid):
-        """Store valid replay starts in their clips' slots (any one of duplicates wins)."""
+        """Store the last valid start per clip, keeping all its fields and history together."""
         if self.start is None:
             self._allocate(start, history)
-        slots = self.motion.clip_id[start["f"]].long()
-        slot = torch.where(valid, slots, torch.full_like(slots, self.n_clips))
+        slot = self.motion.clip_id[start["f"]].long()
+        slot.masked_fill_(~valid, self.n_clips)
+        # Duplicate CUDA index_copy_ destinations can pick different winners for each field.
+        rows = torch.arange(len(slot), device=self.device)
+        self._winner.scatter_reduce_(0, slot, rows, reduce="amax", include_self=False)
+        slot.masked_fill_(rows != self._winner.index_select(0, slot), self.n_clips)
         for dst, src in ((self.start, start), (self.history, history)):
             for k in KEYS:
                 dst[k].index_copy_(0, slot, src[k])
@@ -48,7 +53,8 @@ class StartMemory:
         use = self.filled[clips]  # never the scratch row: clips < n_clips
         for dst, mem in ((start, self.start), (history, self.history)):
             for k in KEYS:
-                src = mem[k][clips]
+                src = mem[k].index_select(0, clips)
                 mask = use.view((n,) + (1,) * (src.dim() - 1))
-                dst[k][B - n:] = torch.where(mask, src, dst[k][B - n:])
+                tail = dst[k][B - n:]
+                torch.where(mask, src, tail, out=tail)
         return start, history
